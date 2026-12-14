@@ -5,6 +5,9 @@
 	model = "ZyXEL NBG6816 (Armor Z1)";
 	compatible = "zyxel,nbg6816", "qcom,ipq8064";
 
+	/delete-node/ leds;
+	/delete-node/ keys;
+
 	aliases {
 		led-boot = &led_power;
 		led-failsafe = &led_power;
@@ -63,6 +66,7 @@
 
 &nand {
 	status = "disabled";
+	/delete-node/ partitions;
 };
 
 &gsbi5 {
