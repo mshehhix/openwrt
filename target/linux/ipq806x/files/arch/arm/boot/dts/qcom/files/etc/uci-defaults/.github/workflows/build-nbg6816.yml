@@ -1,6 +1,9 @@
 name: Build OpenWrt for ZyXEL NBG6816
 
 on:
+  push:
+    branches:
+      - openwrt-24.10
   workflow_dispatch:
 
 jobs:
