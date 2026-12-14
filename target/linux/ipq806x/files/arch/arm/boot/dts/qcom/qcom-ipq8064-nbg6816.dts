@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "qcom-ipq8064-r7500.dts"
+
+/ {
+	model = "ZyXEL NBG6816 (Armor Z1)";
+	compatible = "zyxel,nbg6816", "qcom,ipq8064";
+
+	aliases {
+		led-boot = &led_power;
+		led-failsafe = &led_power;
+		led-running = &led_power;
+		led-upgrade = &led_power;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led_power: power {
+			label = "white:power";
+			gpios = <&qcom_pinmux 9 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		wlan5g {
+			label = "white:wlan5g";
+			gpios = <&qcom_pinmux 26 GPIO_ACTIVE_HIGH>;
+		};
+
+		wlan2g {
+			label = "white:wlan2g";
+			gpios = <&qcom_pinmux 33 GPIO_ACTIVE_HIGH>;
+		};
+
+		wan {
+			label = "white:wan";
+			gpios = <&qcom_pinmux 64 GPIO_ACTIVE_HIGH>;
+		};
+	};
+
+	keys {
+		compatible = "gpio-keys";
+
+		rfkill {
+			label = "rfkill";
+			gpios = <&qcom_pinmux 53 GPIO_ACTIVE_HIGH>;
+			linux,code = <KEY_RFKILL>;
+			linux,input-type = <EV_SW>;
+		};
+
+		reset {
+			label = "reset";
+			gpios = <&qcom_pinmux 54 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+
+		wps {
+			label = "wps";
+			gpios = <&qcom_pinmux 65 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+		};
+	};
+};
+
+&nor_flash {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		partition@0 {
+			label = "SBL";
+			reg = <0x000000 0x100000>;
+			read-only;
+		};
+
+		partition@100000 {
+			label = "RPM";
+			reg = <0x100000 0x040000>;
+			read-only;
+		};
+
+		partition@140000 {
+			label = "u-boot";
+			reg = <0x140000 0x080000>;
+			read-only;
+		};
+
+		partition@1c0000 {
+			label = "env";
+			reg = <0x1c0000 0x010000>;
+			read-only;
+		};
+
+		art: partition@1d0000 {
+			label = "ART";
+			reg = <0x1d0000 0x010000>;
+			read-only;
+		};
+
+		partition@1e0000 {
+			label = "kernel";
+			reg = <0x1e0000 0x200000>;
+		};
+
+		partition@3e0000 {
+			label = "dualflag";
+			reg = <0x3e0000 0x010000>;
+		};
+
+		partition@3f0000 {
+			label = "header";
+			reg = <0x3f0000 0x010000>;
+		};
+
+		partition@400000 {
+			label = "romd";
+			reg = <0x400000 0x100000>;
+		};
+
+		partition@500000 {
+			label = "rootfs_data";
+			reg = <0x500000 0x100000>;
+		};
+
+		partition@600000 {
+			label = "rootfs";
+			reg = <0x600000 0x1a00000>;
+		};
+	};
+};
