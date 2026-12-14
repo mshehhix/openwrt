@@ -61,70 +61,92 @@
 	};
 };
 
-&nor_flash {
-	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
+&nand {
+	status = "disabled";
+};
 
-		partition@0 {
-			label = "SBL";
-			reg = <0x000000 0x100000>;
-			read-only;
-		};
+&gsbi5 {
+	qcom,mode = <GSBI_PROT_SPI>;
+	status = "okay";
 
-		partition@100000 {
-			label = "RPM";
-			reg = <0x100000 0x040000>;
-			read-only;
-		};
+	spi@1a280000 {
+		status = "okay";
 
-		partition@140000 {
-			label = "u-boot";
-			reg = <0x140000 0x080000>;
-			read-only;
-		};
+		pinctrl-0 = <&spi_pins>;
+		pinctrl-names = "default";
 
-		partition@1c0000 {
-			label = "env";
-			reg = <0x1c0000 0x010000>;
-			read-only;
-		};
+		cs-gpios = <&qcom_pinmux 20 GPIO_ACTIVE_HIGH>;
 
-		art: partition@1d0000 {
-			label = "ART";
-			reg = <0x1d0000 0x010000>;
-			read-only;
-		};
+		flash@0 {
+			compatible = "jedec,spi-nor";
+			reg = <0>;
+			spi-max-frequency = <50000000>;
 
-		partition@1e0000 {
-			label = "kernel";
-			reg = <0x1e0000 0x200000>;
-		};
+			partitions {
+				compatible = "fixed-partitions";
+				#address-cells = <1>;
+				#size-cells = <1>;
 
-		partition@3e0000 {
-			label = "dualflag";
-			reg = <0x3e0000 0x010000>;
-		};
+				partition@0 {
+					label = "SBL";
+					reg = <0x000000 0x100000>;
+					read-only;
+				};
 
-		partition@3f0000 {
-			label = "header";
-			reg = <0x3f0000 0x010000>;
-		};
+				partition@100000 {
+					label = "RPM";
+					reg = <0x100000 0x040000>;
+					read-only;
+				};
 
-		partition@400000 {
-			label = "romd";
-			reg = <0x400000 0x100000>;
-		};
+				partition@140000 {
+					label = "u-boot";
+					reg = <0x140000 0x080000>;
+					read-only;
+				};
 
-		partition@500000 {
-			label = "rootfs_data";
-			reg = <0x500000 0x100000>;
-		};
+				partition@1c0000 {
+					label = "env";
+					reg = <0x1c0000 0x010000>;
+					read-only;
+				};
 
-		partition@600000 {
-			label = "rootfs";
-			reg = <0x600000 0x1a00000>;
+				art: partition@1d0000 {
+					label = "ART";
+					reg = <0x1d0000 0x010000>;
+					read-only;
+				};
+
+				partition@1e0000 {
+					label = "kernel";
+					reg = <0x1e0000 0x200000>;
+				};
+
+				partition@3e0000 {
+					label = "dualflag";
+					reg = <0x3e0000 0x010000>;
+				};
+
+				partition@3f0000 {
+					label = "header";
+					reg = <0x3f0000 0x010000>;
+				};
+
+				partition@400000 {
+					label = "romd";
+					reg = <0x400000 0x100000>;
+				};
+
+				partition@500000 {
+					label = "rootfs_data";
+					reg = <0x500000 0x100000>;
+				};
+
+				partition@600000 {
+					label = "rootfs";
+					reg = <0x600000 0x1a00000>;
+				};
+			};
 		};
 	};
 };
