@@ -123,7 +123,27 @@
 
 				partition@1e0000 {
 					label = "kernel";
-					reg = <0x1e0000 0x420000>;
+					reg = <0x1e0000 0x200000>;
+				};
+
+				partition@3e0000 {
+					label = "dualflag";
+					reg = <0x3e0000 0x010000>;
+				};
+
+				partition@3f0000 {
+					label = "header";
+					reg = <0x3f0000 0x010000>;
+				};
+
+				partition@400000 {
+					label = "romd";
+					reg = <0x400000 0x100000>;
+				};
+
+				partition@500000 {
+					label = "rootfs_data";
+					reg = <0x500000 0x100000>;
 				};
 
 				partition@600000 {
