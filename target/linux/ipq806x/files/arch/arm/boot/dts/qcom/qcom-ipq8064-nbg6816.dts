@@ -115,7 +115,7 @@
 					read-only;
 				};
 
-				art: partition@1d0000 {
+				spi_art: partition@1d0000 {
 					label = "ART";
 					reg = <0x1d0000 0x010000>;
 					read-only;
