@@ -1,9 +1,6 @@
 name: Build OpenWrt for ZyXEL NBG6816
 
 on:
-  push:
-    branches:
-      - openwrt-24.10
   workflow_dispatch:
 
 jobs:
@@ -20,7 +17,7 @@ jobs:
             gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
             python3-setuptools rsync swig unzip zlib1g-dev file wget
 
-      - name: Register ZyXEL NBG6816 Device Profile
+      - name: Register ZyXEL NBG6816 Device Profile & Switch Config
         run: |
           cat << 'EOF' >> target/linux/ipq806x/image/generic.mk
 
@@ -30,7 +27,7 @@ jobs:
             DEVICE_MODEL := NBG6816
             SOC := qcom-ipq8064
             BLOCKSIZE := 64k
-            KERNEL_SIZE := 4224k
+            KERNEL_SIZE := 2048k
             DEVICE_PACKAGES := ath10k-firmware-qca988x-ct kmod-usb-ohci kmod-usb2 kmod-usb3 kmod-usb-ledtrig-usbport kmod-qtnfmac-pcie
             IMAGES := kernel.bin rootfs.bin sysupgrade.bin
             IMAGE/kernel.bin := append-kernel
@@ -40,12 +37,14 @@ jobs:
           TARGET_DEVICES += zyxel_nbg6816
           EOF
 
+          sed -i 's/zyxel,nbg6817)/zyxel,nbg6816 |\\\n\tzyxel,nbg6817)/' target/linux/ipq806x/base-files/etc/board.d/02_network
+
       - name: Update & Install Feeds
         run: |
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Configure Target (zyxel_nbg6816 + LuCI)
+      - name: Configure Target (zyxel_nbg6816 + LuCI + Sub-2MB Kernel)
         run: |
           cat << 'EOF' > .config
           CONFIG_TARGET_ipq806x=y
@@ -54,6 +53,13 @@ jobs:
           CONFIG_PACKAGE_luci=y
           CONFIG_PACKAGE_luci-ssl=y
           CONFIG_PACKAGE_kmod-qtnfmac-pcie=y
+          # CONFIG_KERNEL_KALLSYMS is not set
+          # CONFIG_KERNEL_DEBUG_FS is not set
+          # CONFIG_KERNEL_DEBUG_INFO is not set
+          # CONFIG_KERNEL_PRINTK_TIME is not set
+          # CONFIG_KERNEL_MAGIC_SYSRQ is not set
+          # CONFIG_KERNEL_ELF_CORE is not set
+          CONFIG_KERNEL_CC_OPTIMIZE_FOR_SIZE=y
           EOF
           make defconfig
 
