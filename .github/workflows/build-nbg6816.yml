@@ -34,8 +34,27 @@ jobs:
           CONFIG_PACKAGE_kmod-qdpc-host=y
           CONFIG_PACKAGE_qtn-card=y
           CONFIG_PACKAGE_luci-app-qtn-card=y
+          CONFIG_PACKAGE_kmod-usb-storage=y
+          CONFIG_PACKAGE_kmod-usb-storage-uas=y
+          CONFIG_PACKAGE_block-mount=y
+          CONFIG_PACKAGE_kmod-fs-ntfs3=y
+          CONFIG_PACKAGE_ntfs3-utils=y
+          CONFIG_PACKAGE_kmod-fs-ext4=y
+          CONFIG_PACKAGE_kmod-fs-exfat=y
+          CONFIG_PACKAGE_kmod-fs-vfat=y
+          CONFIG_PACKAGE_kmod-nls-cp437=y
+          CONFIG_PACKAGE_kmod-nls-iso8859-1=y
+          CONFIG_PACKAGE_kmod-nls-utf8=y
+          CONFIG_PACKAGE_e2fsprogs=y
+          CONFIG_PACKAGE_cfdisk=y
+          CONFIG_PACKAGE_minidlna=y
+          CONFIG_PACKAGE_luci-app-minidlna=y
+          CONFIG_PACKAGE_samba4-server=y
+          CONFIG_PACKAGE_luci-app-samba4=y
+          CONFIG_PACKAGE_irqbalance=y
           EOC
           make defconfig
+
 
       - name: Download sources and compile
         run: |
