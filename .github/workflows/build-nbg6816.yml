@@ -20,7 +20,7 @@ jobs:
       - name: Configure feeds (including 5 GHz)
         run: |
           cp feeds.conf.default feeds.conf
-          echo "src-git nbg6816_5ghz https://github.com" >> feeds.conf
+          echo "src-git nbg6816_5ghz https://github.com/MrDaves24/openwrt-nbg6816-5ghz.git" >> feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
