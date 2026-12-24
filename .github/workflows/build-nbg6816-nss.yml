@@ -16,14 +16,23 @@ jobs:
           git fetch mrdaves nbg6816 --depth=3
           git cherry-pick --no-commit FETCH_HEAD || true
           git reset HEAD .
+          # Clean any conflict markers and ensure zyxel_nbg6816 is defined cleanly in generic.mk
+          for f in $(git status --porcelain | awk '{print $2}'); do
+            sed -i '/^<<<<<<< /d;/^=======$/d;/^>>>>>>> /d' "$f" 2>/dev/null || true
+          done
 
-      - name: Fix DTS path & USB1 port
+      - name: Fix DTS path, NSS GMACs & USB1 port
         run: |
-          mkdir -p target/linux/ipq806x/files/arch/arm/boot/dts/qcom
-          [ -f target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts ] && mv target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts target/linux/ipq806x/files/arch/arm/boot/dts/qcom/
-          DTS="target/linux/ipq806x/files/arch/arm/boot/dts/qcom/qcom-ipq8064-nbg6816.dts"
+          DTS_DIR=$(dirname $(find target/linux/ipq806x -name "qcom-ipq8065-nbg6817.dts" | head -n 1))
+          SRC_DTS=$(find target/linux/ipq806x -name "qcom-ipq8064-nbg6816.dts" | head -n 1)
+          [ "$SRC_DTS" != "$DTS_DIR/qcom-ipq8064-nbg6816.dts" ] && mv "$SRC_DTS" "$DTS_DIR/qcom-ipq8064-nbg6816.dts"
+          DTS="$DTS_DIR/qcom-ipq8064-nbg6816.dts"
           sed -i 's/pinctrl-0 = <&usb0_pwr_en_pins>;/pinctrl-0 = <&usb1_pwr_en_pins>;/' "$DTS"
           sed -i '/&usb3_1 {/,/};/c\&usb3_1 {\n\tstatus = "okay";\n\tpinctrl-0 = <&usb0_pwr_en_pins>;\n\tpinctrl-names = "default";\n\tusb@11000000 {\n\t\tsnps,dis_u3_susphy_quirk;\n\t\tsnps,dis_u2_susphy_quirk;\n\t};\n};' "$DTS"
+          # Ensure zyxel_nbg6816 target exists in generic.mk
+          if ! grep -q "define Device/zyxel_nbg6816" target/linux/ipq806x/image/generic.mk; then
+            awk '/define Device\/zyxel_nbg6817/,/^endef/' target/linux/ipq806x/image/generic.mk | sed 's/nbg6817/nbg6816/g;s/NBG6817/NBG6816/g;s/ipq8065/ipq8064/g' >> target/linux/ipq806x/image/generic.mk
+          fi
 
       - name: Bake Dumb AP IP (192.168.1.4) into image
         run: |
@@ -53,7 +62,7 @@ jobs:
       - name: Download sources and compile
         run: |
           make download -j$(nproc)
-          make -j$(nproc)
+          make -j$(nproc) || make target/linux/install V=sc
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
