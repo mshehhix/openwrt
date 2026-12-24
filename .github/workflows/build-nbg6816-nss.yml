@@ -27,8 +27,51 @@ jobs:
           SRC_DTS=$(find target/linux/ipq806x -name "qcom-ipq8064-nbg6816.dts" | head -n 1)
           [ "$SRC_DTS" != "$DTS_DIR/qcom-ipq8064-nbg6816.dts" ] && mv "$SRC_DTS" "$DTS_DIR/qcom-ipq8064-nbg6816.dts"
           DTS="$DTS_DIR/qcom-ipq8064-nbg6816.dts"
-          sed -i 's/pinctrl-0 = <&usb0_pwr_en_pins>;/pinctrl-0 = <&usb1_pwr_en_pins>;/' "$DTS"
-          sed -i '/&usb3_1 {/,/};/c\&usb3_1 {\n\tstatus = "okay";\n\tpinctrl-0 = <&usb0_pwr_en_pins>;\n\tpinctrl-names = "default";\n\tusb@11000000 {\n\t\tsnps,dis_u3_susphy_quirk;\n\t\tsnps,dis_u2_susphy_quirk;\n\t};\n};' "$DTS"
+          python3 - "$DTS" << 'EOF'
+          import re, sys
+
+          path = sys.argv[1]
+          text = open(path).read()
+
+          # Swap usb0_pwr_en_pins -> usb1_pwr_en_pins in &usb3_0
+          text = text.replace('pinctrl-0 = <&usb0_pwr_en_pins>;', 'pinctrl-0 = <&usb1_pwr_en_pins>;', 1)
+
+          # Replace entire &usb3_1 { ... }; node using balanced brace counting
+          m = re.search(r'&usb3_1\s*\{', text)
+          if not m:
+              sys.exit("ERROR: &usb3_1 not found in DTS")
+
+          start = m.start()
+          depth = 0
+          end = None
+          for i in range(m.end() - 1, len(text)):
+              if text[i] == '{':
+                  depth += 1
+              elif text[i] == '}':
+                  depth -= 1
+                  if depth == 0:
+                      end = text.find(';', i) + 1
+                      break
+
+          if not end:
+              sys.exit("ERROR: Unbalanced braces in &usb3_1")
+
+          replacement = """&usb3_1 {
+          \tstatus = "okay";
+          \tpinctrl-0 = <&usb0_pwr_en_pins>;
+          \tpinctrl-names = "default";
+
+          \tusb@11000000 {
+          \t\tsnps,dis_u3_susphy_quirk;
+          \t\tsnps,dis_u2_susphy_quirk;
+          \t};
+          };"""
+
+          text = text[:start] + replacement + text[end:]
+          open(path, 'w').write(text)
+          print("Successfully patched &usb3_0 and &usb3_1:")
+          print(text[max(0, start - 250):start + len(replacement) + 100])
+          EOF
           # Ensure zyxel_nbg6816 target exists in generic.mk
           if ! grep -q "define Device/zyxel_nbg6816" target/linux/ipq806x/image/generic.mk; then
             awk '/define Device\/zyxel_nbg6817/,/^endef/' target/linux/ipq806x/image/generic.mk | sed 's/nbg6817/nbg6816/g;s/NBG6817/NBG6816/g;s/ipq8065/ipq8064/g' >> target/linux/ipq806x/image/generic.mk
@@ -56,8 +99,21 @@ jobs:
         run: |
           cp diff-c2600 .config
           sed -i 's/tplink_c2600/zyxel_nbg6816/g' .config
-          printf '%s\n' CONFIG_TARGET_ipq806x=y CONFIG_TARGET_ipq806x_generic=y CONFIG_TARGET_ipq806x_generic_DEVICE_zyxel_nbg6816=y CONFIG_PACKAGE_luci=y CONFIG_PACKAGE_kmod-qdpc-host=y CONFIG_PACKAGE_qtn-card=y CONFIG_PACKAGE_luci-app-qtn-card=y CONFIG_PACKAGE_kmod-usb-storage=y CONFIG_PACKAGE_kmod-usb-storage-uas=y CONFIG_PACKAGE_block-mount=y CONFIG_PACKAGE_kmod-fs-ntfs3=y CONFIG_PACKAGE_ntfs3-utils=y CONFIG_PACKAGE_kmod-fs-ext4=y CONFIG_PACKAGE_kmod-fs-exfat=y CONFIG_PACKAGE_kmod-fs-vfat=y CONFIG_PACKAGE_kmod-nls-cp437=y CONFIG_PACKAGE_kmod-nls-iso8859-1=y CONFIG_PACKAGE_kmod-nls-utf8=y CONFIG_PACKAGE_e2fsprogs=y CONFIG_PACKAGE_cfdisk=y CONFIG_PACKAGE_minidlna=y CONFIG_PACKAGE_luci-app-minidlna=y CONFIG_PACKAGE_samba4-server=y CONFIG_PACKAGE_luci-app-samba4=y CONFIG_PACKAGE_irqbalance=y >> .config
+          printf '%s\n' CONFIG_TARGET_ipq806x=y CONFIG_TARGET_ipq806x_generic=y CONFIG_TARGET_ipq806x_generic_DEVICE_zyxel_nbg6816=y CONFIG_CCACHE=y CONFIG_PACKAGE_luci=y CONFIG_PACKAGE_kmod-qdpc-host=y CONFIG_PACKAGE_qtn-card=y CONFIG_PACKAGE_luci-app-qtn-card=y CONFIG_PACKAGE_kmod-usb-storage=y CONFIG_PACKAGE_kmod-usb-storage-uas=y CONFIG_PACKAGE_block-mount=y CONFIG_PACKAGE_kmod-fs-ntfs3=y CONFIG_PACKAGE_ntfs3-utils=y CONFIG_PACKAGE_kmod-fs-ext4=y CONFIG_PACKAGE_kmod-fs-exfat=y CONFIG_PACKAGE_kmod-fs-vfat=y CONFIG_PACKAGE_kmod-nls-cp437=y CONFIG_PACKAGE_kmod-nls-iso8859-1=y CONFIG_PACKAGE_kmod-nls-utf8=y CONFIG_PACKAGE_e2fsprogs=y CONFIG_PACKAGE_cfdisk=y CONFIG_PACKAGE_minidlna=y CONFIG_PACKAGE_luci-app-minidlna=y CONFIG_PACKAGE_samba4-server=y CONFIG_PACKAGE_luci-app-samba4=y CONFIG_PACKAGE_irqbalance=y >> .config
           make defconfig
+
+      - name: Cache OpenWrt toolchain and ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            staging_dir/host
+            staging_dir/hostpkg
+            staging_dir/toolchain-*
+            .ccache
+            dl
+          key: openwrt-ipq806x-nss-${{ hashFiles('.config') }}
+          restore-keys: |
+            openwrt-ipq806x-nss-
 
       - name: Download sources and compile
         run: |
