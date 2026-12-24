@@ -1,4 +1,4 @@
-name: Build OpenWrt for Zyxel NBG6816
+name: Build OpenWrt NSS for Zyxel NBG6816
 
 on:
   workflow_dispatch:
@@ -7,8 +7,34 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Checkout IPQ806x NSS & port NBG6816
+        run: |
+          git clone -b dsa-main --depth=30 https://github.com .
+          git config user.email "builder@github.local"
+          git config user.name "Builder"
+          git remote add mrdaves https://github.com
+          git fetch mrdaves nbg6816 --depth=3
+          git cherry-pick --no-commit FETCH_HEAD || true
+          git reset HEAD .
+
+      - name: Fix DTS path & USB1 port
+        run: |
+          mkdir -p target/linux/ipq806x/files/arch/arm/boot/dts/qcom
+          if [ -f target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts ]; then
+            mv target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts target/linux/ipq806x/files/arch/arm/boot/dts/qcom/
+          fi
+          DTS="target/linux/ipq806x/files/arch/arm/boot/dts/qcom/qcom-ipq8064-nbg6816.dts"
+          sed -i 's/pinctrl-0 = <&usb0_pwr_en_pins>;/pinctrl-0 = <&usb1_pwr_en_pins>;/' "$DTS"
+          sed -i '/&usb3_1 {/,/};/c\
+          &usb3_1 {\
+          \tstatus = "okay";\
+          \tpinctrl-0 = <&usb0_pwr_en_pins>;\
+          \tpinctrl-names = "default";\
+          \tusb@11000000 {\
+          \t\tsnps,dis_u3_susphy_quirk;\
+          \t\tsnps,dis_u2_susphy_quirk;\
+          \t};\
+          };' "$DTS"
 
       - name: Install build dependencies
         run: |
@@ -26,7 +52,9 @@ jobs:
 
       - name: Generate .config
         run: |
-          cat << 'EOC' > .config
+          cp diff-c2600 .config
+          sed -i 's/tplink_c2600/zyxel_nbg6816/g' .config
+          cat << 'EOC' >> .config
           CONFIG_TARGET_ipq806x=y
           CONFIG_TARGET_ipq806x_generic=y
           CONFIG_TARGET_ipq806x_generic_DEVICE_zyxel_nbg6816=y
@@ -34,6 +62,24 @@ jobs:
           CONFIG_PACKAGE_kmod-qdpc-host=y
           CONFIG_PACKAGE_qtn-card=y
           CONFIG_PACKAGE_luci-app-qtn-card=y
+          CONFIG_PACKAGE_kmod-usb-storage=y
+          CONFIG_PACKAGE_kmod-usb-storage-uas=y
+          CONFIG_PACKAGE_block-mount=y
+          CONFIG_PACKAGE_kmod-fs-ntfs3=y
+          CONFIG_PACKAGE_ntfs3-utils=y
+          CONFIG_PACKAGE_kmod-fs-ext4=y
+          CONFIG_PACKAGE_kmod-fs-exfat=y
+          CONFIG_PACKAGE_kmod-fs-vfat=y
+          CONFIG_PACKAGE_kmod-nls-cp437=y
+          CONFIG_PACKAGE_kmod-nls-iso8859-1=y
+          CONFIG_PACKAGE_kmod-nls-utf8=y
+          CONFIG_PACKAGE_e2fsprogs=y
+          CONFIG_PACKAGE_cfdisk=y
+          CONFIG_PACKAGE_minidlna=y
+          CONFIG_PACKAGE_luci-app-minidlna=y
+          CONFIG_PACKAGE_samba4-server=y
+          CONFIG_PACKAGE_luci-app-samba4=y
+          CONFIG_PACKAGE_irqbalance=y
           EOC
           make defconfig
 
@@ -45,5 +91,5 @@ jobs:
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: openwrt-zyxel-nbg6816-firmware
+          name: openwrt-zyxel-nbg6816-nss-firmware
           path: bin/targets/ipq806x/generic/openwrt-*-zyxel_nbg6816-*
