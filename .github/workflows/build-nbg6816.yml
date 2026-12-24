@@ -9,10 +9,12 @@ jobs:
     steps:
       - name: Checkout IPQ806x NSS & port NBG6816
         run: |
-          git clone -b dsa-main --depth=30 https://github.com .
+          REPO1="gyimesibalazs/openwrt-ipq806x-nss-25.12.git"
+          REPO2="MrDaves24/openwrt.git"
+          git clone -b dsa-main --depth=30 "https://github.com{REPO1}" .
           git config user.email "builder@github.local"
           git config user.name "Builder"
-          git remote add mrdaves https://github.com
+          git remote add mrdaves "https://github.com{REPO2}"
           git fetch mrdaves nbg6816 --depth=3
           git cherry-pick --no-commit FETCH_HEAD || true
           git reset HEAD .
@@ -60,7 +62,7 @@ jobs:
       - name: Configure feeds (including 5 GHz)
         run: |
           cp feeds.conf.default feeds.conf
-          echo "src-git nbg6816_5ghz https://github.com/MrDaves24/openwrt-nbg6816-5ghz.git" >> feeds.conf
+          echo "src-git nbg6816_5ghz https://github.com" >> feeds.conf
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
