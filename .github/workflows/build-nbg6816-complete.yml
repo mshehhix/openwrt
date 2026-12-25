@@ -1,0 +1,146 @@
+name: Build Complete OpenWrt (USB, eMMC, Samba4, 5GHz) for Zyxel NBG6816
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout MrDaves24 NBG6816 OpenWrt source
+        run: |
+          git clone -b nbg6816 --depth=30 $(printf "https://%s/%s/%s.git" github.com MrDaves24 openwrt) .
+
+      - name: Fix USB1/USB2 VBUS pins & XHCI suspend quirks in DTS
+        run: |
+          DTS=$(find target/linux/ipq806x -name "qcom-ipq8064-nbg6816.dts" | head -n 1)
+          [ -n "$DTS" ] || { echo "ERROR: qcom-ipq8064-nbg6816.dts not found"; exit 1; }
+          python3 - "$DTS" << 'EOF'
+          import re, sys
+
+          path = sys.argv[1]
+          text = open(path).read()
+
+          text = text.replace('pinctrl-0 = <&usb0_pwr_en_pins>;', 'pinctrl-0 = <&usb1_pwr_en_pins>;', 1)
+
+          m = re.search(r'&usb3_1\s*\{', text)
+          if not m:
+              sys.exit("ERROR: &usb3_1 not found in DTS")
+
+          start = m.start()
+          depth = 0
+          end = None
+          for i in range(m.end() - 1, len(text)):
+              if text[i] == '{':
+                  depth += 1
+              elif text[i] == '}':
+                  depth -= 1
+                  if depth == 0:
+                      end = text.find(';', i) + 1
+                      break
+
+          if not end:
+              sys.exit("ERROR: Unbalanced braces in &usb3_1")
+
+          replacement = """&usb3_1 {
+          \tstatus = "okay";
+          \tpinctrl-0 = <&usb0_pwr_en_pins>;
+          \tpinctrl-names = "default";
+
+          \tusb@11000000 {
+          \t\tsnps,dis_u3_susphy_quirk;
+          \t\tsnps,dis_u2_susphy_quirk;
+          \t};
+          };"""
+
+          text = text[:start] + replacement + text[end:]
+          open(path, 'w').write(text)
+          print("Successfully patched &usb3_0 and &usb3_1:")
+          print(text[max(0, start - 200):start + len(replacement) + 80])
+          EOF
+
+      - name: Bake Dumb AP IP (192.168.1.4) & non-colliding 5GHz IP (.241/.231)
+        run: |
+          mkdir -p files/etc/uci-defaults
+          cat << 'EOF' > files/etc/uci-defaults/99-dumb-ap-qtn
+          uci set network.lan.ipaddr='192.168.1.4'
+          uci set network.lan.gateway='192.168.1.1'
+          uci set network.lan.dns='192.168.1.1'
+          uci set dhcp.lan.ignore='1'
+          uci commit network
+          uci commit dhcp
+
+          if [ -f /usr/sbin/qtn-card ]; then
+            sed -i 's/223\.254\.253\.251/223.254.253.241/g; s/223\.254\.253\.252/223.254.253.231/g' /usr/sbin/qtn-card
+          fi
+          sed -i 's/223\.254\.253\.251/223.254.253.241/g; s/223\.254\.253\.252/223.254.253.231/g' /etc/config/network 2>/dev/null || true
+          exit 0
+          EOF
+          chmod +x files/etc/uci-defaults/99-dumb-ap-qtn
+
+      - name: Install build dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev file wget
+
+      - name: Configure feeds (including 5 GHz Quantenna)
+        run: |
+          cp feeds.conf.default feeds.conf
+          echo "src-git nbg6816_5ghz $(printf "https://%s/%s/%s" github.com MrDaves24 openwrt-nbg6816-5ghz)" >> feeds.conf
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Generate .config (USB, eMMC ext4, Samba4, MiniDLNA, LuCI, 5GHz)
+        run: |
+          cat << 'EOF' > .config
+          CONFIG_TARGET_ipq806x=y
+          CONFIG_TARGET_ipq806x_generic=y
+          CONFIG_TARGET_ipq806x_generic_DEVICE_zyxel_nbg6816=y
+          CONFIG_CCACHE=y
+          CONFIG_PACKAGE_luci=y
+          CONFIG_PACKAGE_kmod-qdpc-host=y
+          CONFIG_PACKAGE_qtn-card=y
+          CONFIG_PACKAGE_luci-app-qtn-card=y
+          CONFIG_PACKAGE_kmod-usb-storage=y
+          CONFIG_PACKAGE_kmod-usb-storage-uas=y
+          CONFIG_PACKAGE_block-mount=y
+          CONFIG_PACKAGE_kmod-fs-ext4=y
+          CONFIG_PACKAGE_kmod-fs-ntfs3=y
+          CONFIG_PACKAGE_kmod-fs-exfat=y
+          CONFIG_PACKAGE_kmod-fs-vfat=y
+          CONFIG_PACKAGE_kmod-nls-cp437=y
+          CONFIG_PACKAGE_kmod-nls-iso8859-1=y
+          CONFIG_PACKAGE_kmod-nls-utf8=y
+          CONFIG_PACKAGE_e2fsprogs=y
+          CONFIG_PACKAGE_parted=y
+          CONFIG_PACKAGE_samba4-server=y
+          CONFIG_PACKAGE_luci-app-samba4=y
+          CONFIG_PACKAGE_minidlna=y
+          CONFIG_PACKAGE_luci-app-minidlna=y
+          CONFIG_PACKAGE_irqbalance=y
+          EOF
+          make defconfig
+
+      - name: Cache OpenWrt toolchain, ccache and downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            staging_dir/host
+            staging_dir/hostpkg
+            staging_dir/toolchain-*
+            .ccache
+            dl
+          key: openwrt-nbg6816-complete-${{ hashFiles('.config') }}
+          restore-keys: |
+            openwrt-nbg6816-complete-
+
+      - name: Download sources and compile
+        run: |
+          make download -j$(nproc)
+          make -j$(nproc) || make -j1 V=sc
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-zyxel-nbg6816-complete-firmware
+          path: bin/targets/ipq806x/generic/openwrt-*-zyxel_nbg6816-*
