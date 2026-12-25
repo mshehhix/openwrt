@@ -130,9 +130,9 @@ jobs:
             staging_dir/toolchain-*
             .ccache
             dl
-          key: openwrt-nbg6816-complete-${{ hashFiles('.config') }}
+          key: openwrt-ipq806x-nss-${{ hashFiles('.config') }}
           restore-keys: |
-            openwrt-nbg6816-complete-
+            openwrt-ipq806x-nss-
 
       - name: Download sources and compile
         run: |
