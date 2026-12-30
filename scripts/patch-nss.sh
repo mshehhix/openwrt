@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 git config user.name "ci" && git config user.email "ci@local"
-git fetch https://github.com pull/26552/head:dev
+URL="https://github.com"
+git fetch "$URL" pull/26552/head:dev
 git cherry-pick dev
 python3 - << 'PY'
 a = open("target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts").read()
