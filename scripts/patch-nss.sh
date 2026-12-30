@@ -4,7 +4,11 @@ git config user.name "ci" && git config user.email "ci@local"
 HOST="https://github.com"
 REPO="openwrt/openwrt.git"
 git fetch "$HOST/$REPO" pull/26552/head:dev
-git cherry-pick dev
+git cherry-pick dev || {
+  git checkout --ours target/linux/ipq806x/base-files/etc/board.d/02_network
+  git add target/linux/ipq806x/base-files/etc/board.d/02_network
+  git cherry-pick --continue --no-edit
+}
 python3 - << 'PY'
 a = open("target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts").read()
 b = open("target/linux/ipq806x/dts/qcom-ipq8065-nbg6817.dts").read()
