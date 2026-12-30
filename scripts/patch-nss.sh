@@ -1,8 +1,9 @@
 #!/bin/bash
 set -e
 git config user.name "ci" && git config user.email "ci@local"
-URL="https://github.com"
-git fetch "$URL" pull/26552/head:dev
+HOST="https://github.com"
+REPO="openwrt/openwrt.git"
+git fetch "$HOST/$REPO" pull/26552/head:dev
 git cherry-pick dev
 python3 - << 'PY'
 a = open("target/linux/ipq806x/dts/qcom-ipq8064-nbg6816.dts").read()
