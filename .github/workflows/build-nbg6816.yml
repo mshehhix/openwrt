@@ -42,9 +42,30 @@ jobs:
           CONFIG_PACKAGE_kmod-qdpc-host=y
           CONFIG_PACKAGE_qtn-card=y
           CONFIG_PACKAGE_luci-app-qtn-card=y
+          CONFIG_PACKAGE_kmod-qca-nss-drv-bridge-mgr=y
+          CONFIG_PACKAGE_kmod-usb-storage=y
+          CONFIG_PACKAGE_kmod-usb-storage-uas=y
+          CONFIG_PACKAGE_block-mount=y
+          CONFIG_PACKAGE_kmod-fs-ext4=y
+          CONFIG_PACKAGE_kmod-fs-exfat=y
+          CONFIG_PACKAGE_kmod-fs-vfat=y
+          CONFIG_PACKAGE_kmod-fs-ntfs3=y
+          CONFIG_PACKAGE_ntfs3-utils=y
+          CONFIG_PACKAGE_e2fsprogs=y
+          CONFIG_CCACHE=y
           EOC
           make defconfig
 
+
+      - name: Cache build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ccache
+            dl
+          key: openwrt-nbg6816-nss-${{ hashFiles('.github/workflows/build-nbg6816.yml') }}
+          restore-keys: |
+            openwrt-nbg6816-nss-
 
       - name: Download sources and compile
         run: |
